@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07080c">
+  <title>Share Audio – Player</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e11d48'/%3E%3Ccircle cx='16' cy='16' r='3' fill='white'/%3E%3Cpath d='M10 10a8.5 8.5 0 0 0 0 12M22 10a8.5 8.5 0 0 1 0 12' stroke='white' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="page-host">
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"><svg class="i"><use href="/icons.svg#radio"/></svg></span>
+      <span class="brand-text"><b>Share Audio</b><small id="serverName">Player</small></span>
+    </div>
+    <div class="top-actions">
+      <span class="pill" id="connPill" role="status"><i class="dot" id="connDot"></i><span class="conn-text" id="connText">Connecting…</span></span>
+      <a class="pill pill-link" href="#listenersCard" id="listenerPill" title="Connected listeners">
+        <svg class="i" aria-hidden="true"><use href="/icons.svg#headphones"/></svg><span id="listenerCount">0</span><span class="hide-sm">&nbsp;listening</span>
+      </a>
+      <button class="icon-btn kb-only" id="keysBtn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts"><svg class="i"><use href="/icons.svg#keyboard"/></svg></button>
+      <button class="btn primary sm show-narrow" id="inviteBtn"><svg class="i" aria-hidden="true"><use href="/icons.svg#qr"/></svg>Invite</button>
+    </div>
+  </header>
+
+  <main class="host">
+    <section class="player-col" aria-label="Player">
+      <div class="stage" id="stage">
+        <video id="video" controls playsinline tabindex="-1"></video>
+        <div class="osd" id="osd" aria-live="polite"></div>
+
+        <div class="sub-panel" id="subPanel" hidden>
+          <div class="sp-head">
+            <b>Subtitle style</b>
+            <button class="icon-btn sm" id="spClose" title="Close (Esc)" aria-label="Close subtitle style"><svg class="i"><use href="/icons.svg#x"/></svg></button>
+          </div>
+          <div class="sp-preview"><span id="spPreview">This is how subtitles will look</span></div>
+          <div class="sp-grid">
+            <label for="spFont">Font</label>
+            <select id="spFont"></select>
+
+            <label for="spSize">Size</label>
+            <span class="sp-row"><input type="range" id="spSize" min="50" max="250" step="5"><output id="spSizeOut"></output></span>
+
+            <label for="spBold">Bold</label>
+            <span class="sp-row"><input type="checkbox" id="spBold"></span>
+
+            <label for="spColor">Text</label>
+            <span class="sp-row"><input type="color" id="spColor"><input type="range" id="spColorA" min="0" max="100" title="Text opacity"><output id="spColorAOut"></output></span>
+
+            <label for="spBg">Background</label>
+            <span class="sp-row"><input type="color" id="spBg"><input type="range" id="spBgA" min="0" max="100" title="Background opacity"><output id="spBgAOut"></output></span>
+
+            <label for="spEdge">Edge</label>
+            <select id="spEdge">
+              <option value="none">None</option>
+              <option value="shadow">Drop shadow</option>
+              <option value="outline">Outline</option>
+              <option value="raised">Raised</option>
+              <option value="depressed">Depressed</option>
+            </select>
+
+            <label for="spEdgeColor">Edge color</label>
+            <span class="sp-row"><input type="color" id="spEdgeColor"><input type="range" id="spEdgeA" min="0" max="100" title="Edge opacity"><output id="spEdgeAOut"></output></span>
+          </div>
+          <div class="sp-foot"><button id="spReset">Reset to default</button></div>
+        </div>
+
+        <div class="drop" id="drop">
+          <div class="drop-icon" aria-hidden="true"><svg class="i"><use href="/icons.svg#film"/></svg></div>
+          <div class="drop-title">Drop a movie here</div>
+          <div class="drop-sub">or</div>
+          <button class="btn primary" id="pickBtn"><svg class="i" aria-hidden="true"><use href="/icons.svg#folder"/></svg>Choose a file</button>
+          <p class="drop-hint">It plays on this computer and its sound streams to every connected phone. MKV, MP4, AC3, DTS and more.</p>
+          <p class="drop-hint warn" id="ffmpegHint" hidden>To play MKV files and AC3, DTS or TrueHD audio, install ffmpeg: <code>brew install ffmpeg</code></p>
+        </div>
+      </div>
+      <input type="file" id="file" accept="video/*,audio/*,.mkv,.avi,.ts,.m2ts,.mts,.wmv,.flv,.webm,.mov,.m4v" hidden>
+
+      <div class="np-bar">
+        <div class="np-head">
+          <div class="np-info">
+            <div class="kicker" id="npState"><i class="eq" aria-hidden="true"><b></b><b></b><b></b></i><span id="npStateText">Nothing playing</span></div>
+            <h1 class="title" id="title" data-empty="No file loaded"></h1>
+          </div>
+          <button class="btn" id="openBtn"><svg class="i" aria-hidden="true"><use href="/icons.svg#folder"/></svg><span>Open file</span></button>
+        </div>
+
+        <div class="controls">
+          <div class="ctl-group">
+            <label class="select-wrap" id="trackWrap" title="Audio track (B)">
+              <svg class="i" aria-hidden="true"><use href="/icons.svg#music"/></svg>
+              <select id="trackSel" aria-label="Audio track" hidden></select>
+            </label>
+            <label class="select-wrap" id="subWrap" title="Subtitles (V)">
+              <svg class="i" aria-hidden="true"><use href="/icons.svg#captions"/></svg>
+              <select id="subSel" aria-label="Subtitles" hidden></select>
+            </label>
+            <button class="btn ghost" id="subStyleBtn" title="Subtitle style" aria-label="Subtitle style"><span class="aa">Aa</span><span class="hide-sm">Style</span></button>
+            <button class="btn warn" id="fixBtn" title="Convert this file so the browser can play its audio" hidden><svg class="i" aria-hidden="true"><use href="/icons.svg#wrench"/></svg>Fix audio</button>
+          </div>
+          <div class="ctl-group end">
+            <span class="vol">
+              <button class="icon-btn" id="muteBtn" title="Mute this computer (M)" aria-label="Mute this computer"></button>
+              <input type="range" id="volSlider" min="0" max="1" step="0.01" value="1" aria-label="Volume on this computer" title="Volume on this computer (↑ / ↓)">
+            </span>
+            <label class="switch" title="Untick to play only on the connected devices">
+              <input type="checkbox" id="monitor" checked>
+              <span class="track" aria-hidden="true"></span>
+              <span>Play here</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="notice" id="notice" role="status" hidden>
+        <div class="notice-text" id="noticeText"></div>
+        <div class="meter" id="noticeMeter"><i id="noticeBar"></i></div>
+      </div>
+    </section>
+
+    <aside class="side" aria-label="Sharing">
+      <section class="card invite" id="inviteCard">
+        <div class="card-head">
+          <h2><svg class="i" aria-hidden="true"><use href="/icons.svg#qr"/></svg>Invite listeners</h2>
+        </div>
+        <div class="invite-body">
+          <div class="qr" id="qrBox" role="img" aria-label="QR code for the listen page"></div>
+          <div class="invite-text">
+            <p class="lead"><b>Scan with a phone camera</b> to listen, or open one of these addresses on any device on the same Wi-Fi.</p>
+            <p class="hint">Click an address to show its QR code.</p>
+          </div>
+          <div id="urls"><div class="empty">Looking up network address…</div></div>
+        </div>
+      </section>
+
+      <section class="card" id="listenersCard">
+        <div class="card-head">
+          <h2><svg class="i" aria-hidden="true"><use href="/icons.svg#headphones"/></svg>Listeners <span class="count" id="count"></span></h2>
+          <div class="level" title="Level of the audio being sent"><span>Level</span><div class="meter"><i id="meter"></i></div></div>
+        </div>
+        <ul class="list" id="listeners"><li class="empty">No one connected yet. Share the QR code above.</li></ul>
+      </section>
+
+      <section class="card" id="nearbyCard" hidden>
+        <div class="card-head">
+          <h2><svg class="i" aria-hidden="true"><use href="/icons.svg#wifi"/></svg>Other players nearby</h2>
+        </div>
+        <ul class="list" id="nearby"></ul>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2><svg class="i" aria-hidden="true"><use href="/icons.svg#history"/></svg>Library</h2>
+        </div>
+        <ul class="list history" id="history"><li class="empty">Converted movies appear here and play instantly next time.</li></ul>
+      </section>
+    </aside>
+  </main>
+
+  <dialog class="dialog" id="keysDialog" aria-labelledby="keysTitle">
+    <div class="dialog-head">
+      <h2 id="keysTitle">Keyboard shortcuts</h2>
+      <button class="icon-btn sm" id="keysClose" aria-label="Close"><svg class="i"><use href="/icons.svg#x"/></svg></button>
+    </div>
+    <dl class="keys">
+      <dt><kbd>Space</kbd></dt><dd>Play / pause</dd>
+      <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Back / forward 10 s</dd>
+      <dt><kbd>⌥</kbd> + <kbd>←</kbd> <kbd>→</kbd></dt><dd>Back / forward 1 min</dd>
+      <dt><kbd>⇧</kbd> + <kbd>←</kbd> <kbd>→</kbd></dt><dd>Back / forward 3 s</dd>
+      <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Volume on this computer</dd>
+      <dt><kbd>M</kbd></dt><dd>Mute this computer</dd>
+      <dt><kbd>F</kbd></dt><dd>Fullscreen (or double-click)</dd>
+      <dt><kbd>V</kbd></dt><dd>Next subtitle track</dd>
+      <dt><kbd>B</kbd></dt><dd>Next audio track</dd>
+      <dt><kbd>[</kbd> <kbd>]</kbd> <kbd>=</kbd></dt><dd>Slower / faster / normal speed</dd>
+      <dt><kbd>?</kbd></dt><dd>Show this list</dd>
+    </dl>
+  </dialog>
+
+  <script src="/common.js"></script>
+  <script src="/host.js"></script>
+  <script src="/player.js"></script>
+  <script src="/shortcuts.js"></script>
+  <script src="/subtitle-style.js"></script>
+</body>
+</html>
