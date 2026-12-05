@@ -495,16 +495,30 @@ kbd {
 }
 @keyframes ping { 0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, .6); } 80%, 100% { box-shadow: 0 0 0 8px rgba(52, 211, 153, 0); } }
 
-details.card > summary {
-  display: flex; align-items: center; justify-content: space-between; cursor: pointer; list-style: none;
-  font-size: 13px; font-weight: 650; letter-spacing: .5px; text-transform: uppercase; color: var(--muted);
+/* accordions: <details class="card acc"> with a <summary> header */
+details.acc { padding: 0; }
+details.acc > summary {
+  display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 16px;
+  cursor: pointer; list-style: none; user-select: none; -webkit-tap-highlight-color: transparent;
+  border-radius: var(--r-lg);
 }
-details.card > summary::-webkit-details-marker { display: none; }
-details.card > summary::after { content: "+"; font-size: 18px; color: var(--faint); font-weight: 400; }
-details.card[open] > summary::after { content: "–"; }
-details.card[open] > summary { margin-bottom: 12px; }
-.field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
-.field select { padding-left: 12px; }
+details.acc > summary::-webkit-details-marker { display: none; }
+details.acc > summary h2 { flex: 1; min-width: 0; }
+details.acc > summary::after {
+  content: ""; flex: none; width: 7px; height: 7px; margin: 0 3px 3px 0;
+  border-right: 2px solid var(--faint); border-bottom: 2px solid var(--faint);
+  transform: rotate(45deg); transition: transform var(--fast) var(--ease), margin var(--fast) var(--ease);
+}
+details.acc[open] > summary::after { transform: rotate(-135deg); margin: 3px 3px 0 0; }
+details.acc > summary:hover h2, details.acc > summary:hover::after { color: var(--text); border-color: var(--muted); }
+details.acc > summary:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: -2px; }
+details.acc > :not(summary) { margin-left: 16px; margin-right: 16px; }
+details.acc > :last-child:not(summary) { margin-bottom: 16px; }
+details.acc[open] > summary + * { margin-top: 2px; }
+.full-select {
+  width: calc(100% - 32px); height: 42px; padding: 0 12px; font: inherit; color: var(--text);
+  background: var(--surface-2); border: 1px solid var(--line-2); border-radius: var(--r-sm);
+}
 
 /* ---------- Responsive ---------- */
 .show-narrow { display: none !important; }

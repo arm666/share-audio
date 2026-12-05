@@ -22,6 +22,7 @@
   let wsListeners = 0;
   let roster = [];                // [{ id, name, mode }] from the server
   const rtc = new Map();          // listener id -> RTCPeerConnection
+  const wants = new Map();        // listener id -> audio track it asked for
   let pcmTap = null;
   let audioRate = 0;
 
@@ -30,15 +31,16 @@
 
   addTransport({
     roster: () => roster.map((l) => {
-      if (l.mode !== 'webrtc') return { name: l.name, state: 'ok', label: 'Wi-Fi · WebSocket' };
+      if (l.mode !== 'webrtc') return { name: l.name, state: 'ok', label: 'Listening' };
       const s = rtc.get(l.id)?.connectionState || 'new';
       return {
         name: l.name,
         state: s === 'connected' ? 'ok' : s === 'failed' || s === 'disconnected' ? 'bad' : 'warn',
-        label: s === 'connected' ? 'Wi-Fi · WebRTC' : s === 'new' || s === 'connecting' ? 'Connecting…' : `WebRTC · ${s}`,
+        label: s === 'connected' ? 'Listening' : s === 'new' || s === 'connecting' ? 'Connecting…' : `WebRTC · ${s}`,
       };
     }),
-    sendMeta: (msg) => sendJSON({ type: 'meta', title: msg.title, playing: msg.playing }),
+    sendMeta: (msg) => sendJSON({ type: 'meta', title: msg.title, playing: msg.playing, tracks: msg.tracks, track: msg.track }),
+    peers: () => [...rtc].map(([id, pc]) => [pc, wants.get(id) ?? null]),
     onRoom: (code) => sendJSON({ type: 'room', room: code }),
     onAudio: (ctx, mix) => {
       // PCM for WebSocket listeners. A ScriptProcessor only runs while it
@@ -72,15 +74,13 @@
   // ---------- Connection to this server ----------
   // The pill at the top shows this connection; the player code's state is
   // shown under the code instead.
-  peerStatus = (state, text) => {
-    const el = $('codeState');
-    el.className = 'hint code-state ' + state;
-    el.textContent = state === 'ok' ? 'Works on any network, also outside this Wi-Fi.'
-      : state === 'bad' ? 'No internet: the code only works when it\'s back. Wi-Fi addresses below still work.'
-      : 'Connecting the code…';
+  peerStatus = (state) => {
+    const el = $('codeDot');
+    el.className = 'dot ' + state;
+    el.title = state === 'ok' ? 'Code works on any network'
+      : state === 'bad' ? 'No internet: the code works again when it\'s back' : 'Connecting…';
   };
   peerStatus(peer?.open ? 'ok' : 'warn');
-  codeTag = 'Code · ';
 
   function connect() {
     ws = new WebSocket(wsUrl());
@@ -89,7 +89,7 @@
       setConn('ok', 'Server connected');
       sendJSON({ type: 'join-host', key: hostKey, name: myName, room });
       if (audioRate) sendJSON({ type: 'pcm-format', sampleRate: audioRate, channels: 2 });
-      sendJSON({ type: 'meta', title: currentTitle, playing: playing() });
+      sendMeta();
     };
     ws.onclose = () => {
       setConn('bad', 'Server disconnected – retrying…');
@@ -111,6 +111,11 @@
           break;
         case 'listener-left':
           closePeer(msg.id);
+          wants.delete(msg.id);
+          break;
+        case 'listener-track':
+          wants.set(msg.id, Number.isInteger(msg.stream) ? msg.stream : null);
+          retrackListeners();
           break;
         case 'signal':
           onSignal(msg.from, msg.data);
@@ -150,6 +155,7 @@
     offer.sdp = tuneOpus(offer.sdp);
     await pc.setLocalDescription(offer);
     sendJSON({ type: 'signal', to: id, data: { sdp: pc.localDescription } });
+    if (wants.get(id) != null) retrackListeners();
   }
 
   async function onSignal(id, data) {
@@ -228,7 +234,7 @@
         `<a class="btn sm" target="_blank" rel="noopener">${icon('headphones')}Listen</a>`;
       li.querySelector('.li-name').textContent = p.name;
       li.querySelector('.li-meta').textContent = (dup ? `Port ${p.port} · ` : '') + (p.idle ? 'Idle'
-        : p.title ? `${p.playing ? 'Playing' : 'Paused'} · ${p.title}` : 'Ready');
+        : p.title ? `${p.playing ? 'Playing' : 'Paused'} · ${prettyTitle(p.title)}` : 'Ready');
       li.title = `${p.name} — on ${p.server}`;
       li.querySelector('a').href = origin + '/listen' + (p.hostKey ? `?host=${encodeURIComponent(p.hostKey)}` : '');
       ul.appendChild(li);

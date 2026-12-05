@@ -53,6 +53,7 @@ function start() {
   $('startLabel').textContent = 'Stop';
   $('startBtn').classList.add('on');
   $('hero').classList.add('live');
+  document.body.classList.add('is-listening');
 
   // Unlock audio while we're inside the tap (required on iOS / mobile).
   ensureCtx();
@@ -70,6 +71,7 @@ function stop() {
   $('startLabel').textContent = 'Start listening';
   $('startBtn').classList.remove('on');
   $('hero').classList.remove('live');
+  document.body.classList.remove('is-listening');
   clearTimeout(fallbackTimer);
   closePeer();
   stopPcm();
@@ -147,6 +149,7 @@ function connect() {
         renderPlayers();
         break;
       case 'meta':
+        renderTracks(msg);
         $('np').textContent = msg.title || '—';
         $('npLabelText').textContent = msg.title ? (msg.playing ? 'Now playing' : 'Paused') : 'Nothing playing';
         $('npLabel').classList.toggle('playing', !!(msg.title && msg.playing));
@@ -163,6 +166,7 @@ function connect() {
 
 function setHostOnline(online) {
   hostOnline = online;
+  if (online && wanted) sendTrack();
   if (!online) {
     closePeer();
     setConn('warn', 'Waiting for player');
@@ -171,7 +175,7 @@ function setHostOnline(online) {
   }
   if (transport === 'ws') {
     setConn('ok', 'Listening · WebSocket');
-    setStatus('Receiving audio over WebSocket.');
+    setStatus('');
   } else {
     setConn('warn', 'Connecting audio…');
     setStatus('Setting up WebRTC…');
@@ -194,6 +198,7 @@ function armFallback() {
 function switchTransport(mode) {
   if (mode === transport) return;
   transport = mode;
+  showTrackRow();
   clearTimeout(fallbackTimer);
   sendJSON({ type: 'set-mode', mode });
   if (mode === 'ws') {
@@ -201,7 +206,7 @@ function switchTransport(mode) {
     startPcm();
     if (hostOnline) {
       setConn('ok', 'Listening · WebSocket');
-      setStatus('Receiving audio over WebSocket.');
+      setStatus('');
     }
   } else {
     stopPcm();
@@ -231,7 +236,7 @@ async function onSignal(data) {
         if (s === 'connected') {
           clearTimeout(fallbackTimer);
           setConn('ok', 'Listening · WebRTC');
-          setStatus('Receiving audio over WebRTC.');
+          setStatus('');
         } else if (s === 'failed') {
           if ($('mode').value === 'auto') switchTransport('ws');
           else { setConn('bad', 'WebRTC failed'); setStatus('WebRTC failed. Try the WebSocket transport.'); }
@@ -381,6 +386,40 @@ function pullPcm(e) {
   }
 }
 
+// ---------- Audio track (language) ----------
+// The player lists the movie's audio tracks; this device can hear another one
+// than the player. The choice follows the track's name, so "Hindi" stays
+// Hindi when the next episode starts.
+let trackList = [];
+let wanted = null;          // { index, label } or null = same as the player
+
+function renderTracks(msg) {
+  const tracks = Array.isArray(msg.tracks) ? msg.tracks : [];
+  if (wanted && tracks.length) {   // keep the choice while the player is away
+    const same = tracks.find((t) => t.label === wanted.label);
+    if (!same) wanted = null;
+    else if (same.index !== wanted.index) { wanted = same; sendTrack(); }
+  }
+  trackList = tracks;
+  const sel = $('trackSel');
+  const theirs = tracks.find((t) => t.index === msg.track);
+  sel.innerHTML = '';
+  sel.add(new Option(theirs ? `Same as player (${theirs.label})` : 'Same as player', ''));
+  for (const t of tracks) sel.add(new Option(t.label, t.index));
+  sel.value = wanted ? String(wanted.index) : '';
+  showTrackRow();
+}
+
+$('trackSel').onchange = () => {
+  const v = $('trackSel').value;
+  wanted = v === '' ? null : trackList.find((t) => t.index === Number(v)) || null;
+  sendTrack();
+};
+
+function sendTrack() { sendJSON({ type: 'track', stream: wanted ? wanted.index : null }); }
+// Over WebSocket the sound is always the player's own track.
+function showTrackRow() { $('trackRow').hidden = trackList.length < 2 || transport === 'ws'; }
+
 // ---------- Players on the network ----------
 let currentServerId = null;
 let selfServerId = null;
@@ -393,9 +432,9 @@ async function refreshPlayers() {
     const data = await (await fetch('/api/peers', { cache: 'no-store' })).json();
     selfServerId = data.serverId;
     peerList = data.players || [];
-    $('scanState').hidden = false;
+
   } catch {
-    $('scanState').hidden = true;
+
   }
   // Forget a remembered player whose computer has gone away.
   if (target && !listening && !target.self && !peerList.some((p) => p.serverId === target.serverId)) target = null;
@@ -403,7 +442,7 @@ async function refreshPlayers() {
     // Preview what the selected player is doing before connecting.
     const p = peerList.find(isCurrent);
     if (p) {
-      $('np').textContent = p.title || '—';
+      $('np').textContent = p.title ? prettyTitle(p.title) : '—';
       $('npFrom').textContent = `from ${p.name}`;
       $('npLabelText').textContent = p.idle ? 'Idle' : p.title ? (p.playing ? 'Now playing' : 'Paused') : 'Nothing playing';
       $('npLabel').classList.toggle('playing', !!(p.title && p.playing));
@@ -440,9 +479,8 @@ function renderPlayers() {
     if (p.idle) meta.textContent = 'Idle · no player open';
     else if (p.title) {
       meta.innerHTML = `<span class="${p.playing ? 'live' : ''}"></span>`;
-      meta.firstChild.textContent = `${p.playing ? 'Playing' : 'Paused'} · ${p.title}`;
+      meta.firstChild.textContent = `${p.playing ? 'Playing' : 'Paused'} · ${prettyTitle(p.title)}`;
     } else meta.textContent = 'Ready';
-    if (p.listeners) meta.append(` · ${p.listeners} listening`);
     if (p.room) {
       const code = document.createElement('span');
       code.className = 'code';

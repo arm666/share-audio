@@ -15,14 +15,6 @@
 }
 .link-btn.confirm { color: var(--warn); }
 
-/* "Saved on this device · Clear" under Recently played */
-.store-row {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line);
-  font-size: 12.5px; color: var(--muted);
-}
-.store-row .btn.confirm { color: #fff; background: #b91c1c; border-color: transparent; }
-
 /* Listener: enter a player code */
 .code-form { display: flex; gap: 8px; }
 .code-form input {
@@ -41,3 +33,69 @@
 
 /* Listener: player code in the Nearby list */
 .li-meta .code { font-family: var(--mono); letter-spacing: 1px; }
+
+/* Invite: code next to the QR code */
+.invite-text { gap: 6px; }
+.invite-text .label { font-size: 12px; font-weight: 600; letter-spacing: .5px; text-transform: uppercase; color: var(--faint); }
+.code-row { display: flex; align-items: center; gap: 10px; }
+.invite-text .link-btn { align-self: flex-start; font-size: 13px; color: var(--muted); }
+.invite-text .link-btn:hover { color: var(--text); }
+.invite-body #urls { display: flex; flex-direction: column; gap: 6px; }
+
+/* Listeners header: level meter in the summary */
+details.acc > summary .level { width: 64px; flex: none; }
+details.acc > summary .level .meter { display: block; }
+
+/* Listener: language picker in the Now playing card */
+.track-row {
+  position: relative; display: flex; align-items: center; gap: 12px; margin-top: 18px; padding: 0 14px;
+  height: 48px; background: var(--surface-2); border-radius: var(--r); cursor: pointer;
+}
+.track-row .i { color: var(--muted); width: 18px; height: 18px; flex: none; }
+.track-row select {
+  flex: 1; min-width: 0; height: 100%; font: inherit; color: var(--text); cursor: pointer;
+  background: transparent; border: 0; outline: none;
+}
+.track-row:focus-within { box-shadow: 0 0 0 2px var(--accent-hi); }
+.track-row + .vol-row { margin-top: 10px; }
+
+/* ---------- Review round 1 ---------- */
+/* Player: the now-playing bar appears once a file is open */
+body.page-host:not(.has-file) .np-bar { display: none; }
+/* Listeners: level meter only when someone listens */
+#listenersCard:not(.has-listeners) > summary .level { display: none; }
+/* Clear sits in the Recently played header */
+details.acc > summary .btn.sm { height: 28px; padding: 0 10px; font-size: 12.5px; }
+details.acc > summary .btn.confirm { color: #fff; background: #b91c1c; border-color: transparent; }
+/* the playing item: accent on the icon only, so red stays for actions */
+ul.history li.active .li-name { color: var(--text); }
+/* selected Wi-Fi address: subtle, not error-red */
+.url.active { border-color: var(--line-2); background: var(--surface-3); }
+/* big listen button: stop symbol while listening */
+.big .i-stop { display: none; width: 30px; height: 30px; }
+.big.on .i-stop { display: block; }
+.big.on .i-listen { display: none; }
+@media (max-width: 680px) {
+  .page-listen .pill .conn-text { display: inline; }   /* the listen page has room to say it */
+}
+@media (max-width: 400px) {
+  .page-host .brand-text small { display: none; }
+}
+
+/* ---------- Review round 2 ---------- */
+.status:empty { display: none; }
+/* selects: no red ring after a click; keyboard focus gets a neutral border */
+select:focus-visible { outline: none; border-color: var(--muted) !important; }
+.track-row:focus-within { box-shadow: none; }
+.track-row:has(select:focus-visible) { box-shadow: 0 0 0 2px var(--line-2); }
+.code-form input:focus { outline: none; border-color: var(--muted); }
+/* while listening, Stop is the only strong action */
+body.is-listening .code-form .btn.primary { background: var(--surface-2); color: var(--text); border-color: var(--line-2); box-shadow: none; }
+/* "Current" / "Connected" is a state, not a button */
+.players .btn.on:disabled { border-color: transparent; background: none; color: var(--muted); cursor: default; opacity: 1; padding-right: 0; }
+.players .btn.on:disabled .i { color: var(--ok); }
+/* address kinds: plain pills */
+.url .tag { font-style: normal; }
+/* Listeners header meter: readable as a meter even when quiet */
+details.acc > summary .level .meter { height: 5px; background: var(--line-2); }
+details.acc > summary .level .meter > * { min-width: 3px; }

@@ -30,12 +30,18 @@
         <span class="ring" aria-hidden="true"></span>
         <span class="ring r2" aria-hidden="true"></span>
         <button class="big" id="startBtn">
-          <svg class="i" aria-hidden="true"><use href="/icons.svg#headphones"/></svg>
+          <svg class="i i-listen" aria-hidden="true"><use href="/icons.svg#headphones"/></svg>
+          <svg class="i i-stop" aria-hidden="true"><use href="/icons.svg#stop"/></svg>
           <span id="startLabel">Start listening</span>
         </button>
       </div>
 
-      <div class="status" id="status" aria-live="polite">Tap the button to start.</div>
+      <div class="status" id="status" aria-live="polite"></div>
+
+      <label class="track-row" id="trackRow" hidden>
+        <svg class="i" aria-hidden="true"><use href="/icons.svg#languages"/></svg>
+        <select id="trackSel" aria-label="Audio language"></select>
+      </label>
 
       <div class="vol-row">
         <svg class="i" aria-hidden="true"><use href="/icons.svg#headphones"/></svg>
@@ -44,35 +50,26 @@
     </section>
 
     <div class="listen-side">
-      <section class="card">
-        <div class="card-head">
-          <h2><svg class="i" aria-hidden="true"><use href="/icons.svg#qr"/></svg>Have a code?</h2>
-        </div>
+      <details class="card acc" data-acc="nearby" open>
+        <summary><h2><svg class="i" aria-hidden="true"><use href="/icons.svg#wifi"/></svg>Nearby players</h2></summary>
+        <ul class="list players" id="players"><li class="empty">Searching…</li></ul>
+      </details>
+
+      <details class="card acc" id="codeCard" data-acc="code">
+        <summary><h2><svg class="i" aria-hidden="true"><use href="/icons.svg#qr"/></svg>Player code</h2></summary>
         <form class="code-form" id="codeForm" autocomplete="off">
-          <input id="codeInput" inputmode="text" maxlength="7" placeholder="ABC 123" aria-label="Player code" spellcheck="false" autocapitalize="characters">
+          <input id="codeInput" inputmode="text" autocapitalize="characters" spellcheck="false" maxlength="7" placeholder="ABC 123" aria-label="Player code">
           <button class="btn primary" type="submit">Connect</button>
         </form>
-        <p class="hint" style="margin-top:10px">The 6-character code shown on a player. It also reaches players on other networks.</p>
-      </section>
+      </details>
 
-      <section class="card">
-        <div class="card-head">
-          <h2><svg class="i" aria-hidden="true"><use href="/icons.svg#wifi"/></svg>Nearby players</h2>
-          <span class="scanning" id="scanState">Searching</span>
-        </div>
-        <ul class="list players" id="players"><li class="empty">Looking for players on this Wi-Fi…</li></ul>
-        <p class="hint" style="margin-top:10px">Any computer running Share Audio on this network shows up here automatically.</p>
-      </section>
-
-      <details class="card">
-        <summary>Connection settings</summary>
-        <label class="field">Audio transport
-          <select id="mode">
-            <option value="auto">Auto (WebRTC, falls back to WebSocket)</option>
-            <option value="webrtc">WebRTC only (lowest delay)</option>
-            <option value="ws">WebSocket only (most compatible)</option>
-          </select>
-        </label>
+      <details class="card acc" data-acc="connection">
+        <summary><h2><svg class="i" aria-hidden="true"><use href="/icons.svg#settings"/></svg>Connection</h2></summary>
+        <select id="mode" class="full-select" aria-label="Audio transport">
+          <option value="auto">Automatic</option>
+          <option value="webrtc">WebRTC (lowest delay)</option>
+          <option value="ws">WebSocket (most compatible)</option>
+        </select>
       </details>
     </div>
   </main>

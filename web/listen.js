@@ -38,6 +38,7 @@ function setConn(state, text) {
 function setStatus(text) { $('status').textContent = text; }
 
 function setMeta(msg) {
+  renderTracks(msg);
   $('np').textContent = msg.title || '—';
   $('npLabelText').textContent = msg.title ? (msg.playing ? 'Now playing' : 'Paused') : 'Nothing playing';
   $('npLabel').classList.toggle('playing', !!(msg.title && msg.playing));
@@ -46,7 +47,8 @@ function setMeta(msg) {
 function renderTarget() {
   $('codeInput').value = room ? showCode(room) : '';
   $('npFrom').textContent = room ? `from ${playerName || 'player ' + showCode(room)}` : '';
-  if (!listening) setStatus(room ? 'Tap the button to start.' : 'Enter the code shown on the player.');
+  if (!listening) setStatus(room ? '' : 'Enter a player code');
+  if (!room) $('codeCard').open = true;
 }
 
 // ---------- Start / stop ----------
@@ -54,7 +56,8 @@ $('startBtn').onclick = () => (listening ? stop() : start());
 
 function start() {
   if (!room) {
-    setStatus('Enter the code shown on the player first.');
+    setStatus('Enter a player code');
+    openSection('codeCard');
     $('codeInput').focus();
     return;
   }
@@ -62,6 +65,7 @@ function start() {
   $('startLabel').textContent = 'Stop';
   $('startBtn').classList.add('on');
   $('hero').classList.add('live');
+  document.body.classList.add('is-listening');
 
   // Unlock audio while we're inside the tap (required on iOS / mobile).
   ensureCtx();
@@ -80,6 +84,7 @@ function stop() {
   $('startLabel').textContent = 'Start listening';
   $('startBtn').classList.remove('on');
   $('hero').classList.remove('live');
+  document.body.classList.remove('is-listening');
   disconnect();
   peer?.destroy();
   peer = null;
@@ -162,6 +167,7 @@ async function connect() {
     setConn('warn', 'Connecting audio…');
     setStatus('Found the player. Setting up audio…');
     armAudioTimeout();
+    if (wanted) sendTrack();
   });
   c.on('data', (msg) => {
     if (msg?.type !== 'meta') return;
@@ -214,7 +220,7 @@ function onCall(c) {
     if (s === 'connected') {
       clearTimeout(audioTimer);
       setConn('ok', 'Listening');
-      setStatus(`Receiving audio from ${playerName || 'the player'}.`);
+      setStatus('');
     } else if (s === 'disconnected') {
       setConn('warn', 'Reconnecting…');
     } else if (s === 'failed') {
@@ -224,6 +230,41 @@ function onCall(c) {
     }
   });
 }
+
+// ---------- Audio track (language) ----------
+// The player lists the movie's audio tracks; this device can hear another one
+// than the player. The choice follows the track's name, so "Hindi" stays
+// Hindi when the next episode starts.
+let trackList = [];
+let wanted = null;          // { index, label } or null = same as the player
+
+function renderTracks(msg) {
+  const tracks = Array.isArray(msg.tracks) ? msg.tracks : [];
+  if (wanted && tracks.length) {   // keep the choice while the player is away
+    const same = tracks.find((t) => t.label === wanted.label);
+    if (!same) wanted = null;
+    else if (same.index !== wanted.index) { wanted = same; sendTrack(); }
+  }
+  trackList = tracks;
+  const sel = $('trackSel');
+  const theirs = tracks.find((t) => t.index === msg.track);
+  sel.innerHTML = '';
+  sel.add(new Option(theirs ? `Same as player (${theirs.label})` : 'Same as player', ''));
+  for (const t of tracks) sel.add(new Option(t.label, t.index));
+  sel.value = wanted ? String(wanted.index) : '';
+  showTrackRow();
+}
+
+$('trackSel').onchange = () => {
+  const v = $('trackSel').value;
+  wanted = v === '' ? null : trackList.find((t) => t.index === Number(v)) || null;
+  sendTrack();
+};
+
+function sendTrack() {
+  if (conn?.open) conn.send({ type: 'track', stream: wanted ? wanted.index : null });
+}
+function showTrackRow() { $('trackRow').hidden = trackList.length < 2; }
 
 // ---------- Level ring around the button ----------
 let ctx = null, levelAn = null, levelSrc = null;

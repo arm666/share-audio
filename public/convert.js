@@ -140,7 +140,7 @@ let ffmpegOk = false;
       li.innerHTML = `<span class="avatar">${icon('film')}</span>` +
         '<div class="li-text"><div class="li-name"></div><div class="li-meta"></div></div>' +
         `<button class="icon-btn sm h-del" aria-label="Delete converted copy">${icon('trash')}</button>`;
-      li.querySelector('.li-name').textContent = it.name;
+      li.querySelector('.li-name').textContent = prettyTitle(it.name);
       li.querySelector('.li-name').title = it.name;
       li.querySelector('.li-meta').textContent = [it.duration && fmtDuration(it.duration), fmtBytes(it.bytes)].filter(Boolean).join(' · ');
       li.onclick = () => openCopy(it.id);
@@ -162,6 +162,7 @@ let ffmpegOk = false;
           video.load();
           setTitle('');
           $('drop').classList.remove('hidden');
+          document.body.classList.remove('has-file');
         }
         await api('/api/media/history?id=' + it.id, { method: 'DELETE' }).catch(() => {});
         refreshCopies();

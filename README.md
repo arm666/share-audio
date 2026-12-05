@@ -97,6 +97,7 @@ Browsers can't decode the surround-sound formats most movies use, so the picture
 1. For MKV and similar files it reads the track list first. For others, after about 1.5 s of playback it checks whether any audio was decoded.
 2. Audio the browser can't play is decoded in the browser by ffmpeg.wasm while the video plays, a few seconds ahead of the picture, and kept in sync (also after seeking, changing speed or switching audio tracks). The decoder (about 30 MB) is loaded the first time a file needs it; the local server sends it from `node_modules`.
 3. If the movie has several audio tracks (languages, commentary), a track picker appears next to the title.
+4. **Each listener can pick their own language.** When the movie has more than one audio track, the listen page shows a language picker ("Same as player", "English – Surround 5.1", "Spanish – Stereo", …). The player decodes the extra track only while someone listens to it, and switches the listener's sound without reconnecting. The choice is kept by name, so it carries over to the next file with the same language.
 4. **Fix audio** starts the live decoding by hand (for example in Safari, which can't report whether audio was decoded).
 
 ### Files the browser can't show at all
@@ -159,7 +160,8 @@ The browser's own volume slider is hidden, because it would also turn down the s
 
 ## Layout
 
-- **Desktop:** the player is on the left. The sidebar holds Invite (QR code, player code and addresses), Listeners (with an output level meter), Other players nearby, Recently played and, when there are any, Converted copies.
+- **Desktop:** the player is on the left. The sidebar holds folding sections: Invite (QR code, player code and addresses), Listeners (with a level meter while someone listens), Nearby players, Recently played (with Clear) and, when there are any, Converted copies. Each section remembers whether it is open.
+- **Titles** are shown cleaned up ("Wicker (2026) (1080p WEB-DL x265).mkv" becomes "Wicker (2026)"); the full file name is in the tooltip.
 - **Tablet:** the sidebar moves below the player as a two-column grid.
 - **Phone:** everything is in a single column. The video goes edge to edge, the top bar is compact, and the **Invite** button jumps to the QR code.
 - The **keyboard** icon, or the <kbd>?</kbd> key, lists every shortcut.

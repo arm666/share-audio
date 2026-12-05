@@ -128,8 +128,10 @@ let peerStatus = setConn;
 // Put before "Listening" in the roster (the local server marks these "Code · ").
 let codeTag = '';
 
+// tracks: the audio tracks listeners can choose from; track: the one playing here.
 function metaMsg() {
-  return { type: 'meta', title: currentTitle, playing: !video.paused && !!video.currentSrc, name: myName };
+  return { type: 'meta', title: currentTitle, playing: !video.paused && !!video.currentSrc, name: myName,
+    tracks: listenerTracks(), track: playerTrack() };
 }
 function sendMeta() {
   const msg = metaMsg();
@@ -176,13 +178,19 @@ function startPeer(attempt = 0) {
 function onListener(conn) {
   conn.on('open', () => {
     const name = String(conn.metadata?.name || 'Device').slice(0, 40);
-    listeners.set(conn.peer, { conn, call: null, name });
+    listeners.set(conn.peer, { conn, call: null, name, track: null });
     conn.send(metaMsg());
     callListener(conn.peer);
     renderRoster();
   });
   conn.on('data', (msg) => {
     if (msg?.type === 'reconnect') callListener(conn.peer);   // listener asks for a fresh audio connection
+    if (msg?.type === 'track') {                                // listener picks an audio track (null = same as here)
+      const l = listeners.get(conn.peer);
+      if (!l) return;
+      l.track = Number.isInteger(msg.stream) ? msg.stream : null;
+      retrackListeners();
+    }
   });
   const drop = () => {
     const l = listeners.get(conn.peer);
@@ -206,6 +214,32 @@ function callListener(id) {
   call.on('close', renderRoster);
   call.on('error', renderRoster);
   renderRoster();
+  if (l.track != null) retrackListeners();
+}
+
+// ---------- Audio track per listener ----------
+// Every connection starts with the sound playing here; a listener who picked
+// another track gets that track's stream swapped in (no reconnecting needed).
+async function giveTrack(pc, wanted) {
+  const sender = pc?.getSenders().find((s) => !s.track || s.track.kind === 'audio');
+  if (!sender) return;
+  const track = (await streamForTrack(wanted)).getAudioTracks()[0];
+  if (track && sender.track !== track) await sender.replaceTrack(track).catch(() => {});
+}
+
+let retracking = Promise.resolve();
+function retrackListeners() {
+  retracking = retracking.then(async () => {
+    const wants = new Set();
+    const all = [...listeners.values()].map((l) => [l.call?.peerConnection, l.track])
+      .concat(transports.flatMap((t) => t.peers?.() || []));
+    for (const [pc, wanted] of all) {
+      if (wanted != null) wants.add(wanted);
+      await giveTrack(pc, wanted);
+    }
+    pruneListenerTracks(wants);
+  }).catch((err) => console.warn('audio track switch failed', err));
+  return retracking;
 }
 
 const icon = (name) => `<svg class="i" aria-hidden="true"><use href="icons.svg#${name}"/></svg>`;
@@ -224,8 +258,9 @@ function renderRoster() {
   $('count').textContent = all.length || '';
   $('listenerCount').textContent = all.length;
   $('listenerPill').classList.toggle('live', all.length > 0);
+  $('listenersCard').classList.toggle('has-listeners', all.length > 0);
   if (!all.length) {
-    ul.innerHTML = '<li class="empty">No one connected yet. Scan the QR code with a phone to start.</li>';
+    ul.innerHTML = '<li class="empty">No listeners yet</li>';
     return;
   }
   ul.innerHTML = '';
@@ -298,7 +333,7 @@ $('newCodeBtn').onclick = () => {
   startPeer();
 };
 
-$('inviteBtn').onclick = () => $('inviteCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+$('inviteBtn').onclick = () => openSection('inviteCard');
 
 $('serverName').textContent = myName;
 document.title = `Share Audio – ${myName}`;

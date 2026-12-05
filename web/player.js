@@ -69,6 +69,7 @@ function flashNotice(text, html = false) {
 function resetItem() {
   token++;
   live.stop();
+  stopListenerTracks();
   if (elementGain) elementGain.gain.value = 1;
   if (cur?.url) URL.revokeObjectURL(cur.url);
   clearSubtitles();
@@ -77,12 +78,15 @@ function resetItem() {
   audioCheckFrom = null;
   $('trackSel').hidden = $('subSel').hidden = $('fixBtn').hidden = true;
   $('drop').classList.add('hidden');
+  document.body.classList.add('has-file');
 }
 
 function setTitle(t) {
-  currentTitle = t;
-  $('title').textContent = t;
+  currentTitle = prettyTitle(t);
+  $('title').textContent = currentTitle;
+  $('title').title = t;
   sendMeta();
+  retrackListeners();   // a new file: everyone back to its main track
 }
 
 async function loadFile(file) {
@@ -117,6 +121,7 @@ async function probe(t) {
     if (t !== token) return null;
     cur.info = info;
     if (info.audio.length || info.subs.length) store.setJSON('info:' + cur.id, info);
+    sendMeta();   // listeners can now choose among the tracks
     remember();
     if (loadingNote && $('noticeText').textContent === LOADING_DECODER) hideNotice();
     renderPickers();
@@ -156,6 +161,8 @@ async function setAudioTrack(stream, t = token) {
   cur.audioStream = stream;
   store.set('audio:' + cur.id, stream);
   renderPickers();
+  sendMeta();
+  retrackListeners();   // listeners on "same as player" follow; others may now share this stream
   if (cur.converted && window.convertTrack) return convertTrack(stream);
   const native = nativeTrack();
   if (track === native && NATIVE_AUDIO.has(track.codec)) {
@@ -176,8 +183,7 @@ async function startLive(stream, t) {
     live.start({ ctx, output: mix, decoder, stream, duration: cur.info?.duration || video.duration || 0 });
     cur.live = true;
     audioCheckFrom = false;
-    const a = cur.info?.audio.find((x) => x.index === stream);
-    flashNotice(`Playing ${a ? a.codec.toUpperCase() : 'the'} audio, decoded in the browser.`);
+    if ($('noticeText').textContent === LOADING_DECODER) hideNotice();
   } catch (err) {
     if (t !== token) return;
     showNotice('error', 'Could not start the audio decoder: ' + err.message);
@@ -233,6 +239,70 @@ $('trackSel').onchange = () => setAudioTrack(Number($('trackSel').value));
 video.addEventListener('playing', () => {
   if (cur && !cur.live && !cur.converted && typeof video.webkitAudioDecodedByteCount !== 'number') $('fixBtn').hidden = false;
 });
+
+// ---------- Audio tracks for listeners ----------
+// Each listener can pick another audio track (language) than the one playing
+// here. Every extra track is decoded live into its own stream, in sync with
+// the picture, and only while someone listens to it.
+const extraTracks = new Map();   // stream index -> { live, dest }
+const idleLives = [];            // LiveAudio objects to reuse (each one watches the video)
+
+const LANG = (() => { try { return new Intl.DisplayNames(['en'], { type: 'language' }); } catch { return null; } })();
+function langName(code) {
+  if (!code || code === 'und') return '';
+  try { const n = LANG?.of(code); if (n && n.toLowerCase() !== code.toLowerCase()) return n; } catch {}
+  return code.toUpperCase();
+}
+
+// "English – Commentary"; tracks with the same name get their format: "English (5.1)".
+function trackLabels() {
+  const audio = cur?.info?.audio || [];
+  const base = audio.map((a, i) => [langName(a.lang), a.title].filter(Boolean).join(' – ') || `Track ${i + 1}`);
+  return audio.map((a, i) => (base.filter((b) => b === base[i]).length > 1 ? `${base[i]} (${a.layout || a.codec.toUpperCase()})` : base[i]));
+}
+
+// What listeners can choose from: [{ index, label }], or [] when there's no choice.
+function listenerTracks() {
+  const audio = cur?.file && cur.info?.audio || [];
+  if (audio.length < 2) return [];
+  const labels = trackLabels();
+  return audio.map((a, i) => ({ index: a.index, label: labels[i] }));
+}
+
+function playerTrack() {
+  return cur?.info?.audio?.length ? cur.audioStream ?? preferredAudio() : null;
+}
+
+// The stream a listener who wants track `wanted` should get (null = same as the player).
+async function streamForTrack(wanted) {
+  const main = audioGraph() && streamDest.stream;
+  if (wanted == null || wanted === playerTrack() || !listenerTracks().some((t) => t.index === wanted)) return main;
+  let x = extraTracks.get(wanted);
+  if (!x) {
+    const t = token;
+    await decoder.open(cur.file);
+    if (t !== token) return main;
+    const { ctx } = audioGraph();
+    const dest = ctx.createMediaStreamDestination();
+    dest.channelCount = 2;
+    const lv = idleLives.pop() || new LiveAudio(video);
+    lv.onError = (err) => console.warn('listener track failed', wanted, err);
+    lv.start({ ctx, output: dest, decoder, stream: wanted, duration: cur.info?.duration || video.duration || 0 });
+    extraTracks.set(wanted, (x = { live: lv, dest }));
+  }
+  return x.dest.stream;
+}
+
+// Stop decoding tracks nobody listens to any more.
+function pruneListenerTracks(inUse) {
+  for (const [s, x] of extraTracks) {
+    if (inUse.has(s) && s !== playerTrack()) continue;
+    x.live.stop();
+    idleLives.push(x.live);
+    extraTracks.delete(s);
+  }
+}
+function stopListenerTracks() { pruneListenerTracks(new Set()); }
 
 // ---------- Resume position ----------
 let lastSave = 0;
@@ -365,8 +435,7 @@ function renderPickers() {
   (info?.audio || []).forEach((a, i) => {
     const o = document.createElement('option');
     o.value = a.index;
-    o.textContent = [`${i + 1}.`, a.lang.toUpperCase(), a.codec.toUpperCase(), a.layout, a.title && `– ${a.title}`]
-      .filter(Boolean).join(' ');
+    o.textContent = trackLabels()[i];
     tsel.appendChild(o);
   });
   tsel.value = cur.audioStream ?? preferredAudio() ?? '';
@@ -424,9 +493,10 @@ let wantedName = null;   // file the user picked from "Recently played"
 function renderLibrary() {
   const items = store.getJSON('lib', []);
   const ul = $('history');
-  $('storeInfo').textContent = `Saved on this device: ${fmtBytes(store.bytes())}`;
+  $('historyCount').textContent = items.length || '';
+  $('clearBtn').hidden = !items.length;
   if (!items.length) {
-    ul.innerHTML = '<li class="empty">Movies you play appear here, and continue where you stopped.</li>';
+    ul.innerHTML = '<li class="empty">Nothing played yet</li>';
     return;
   }
   ul.innerHTML = '';
@@ -436,7 +506,7 @@ function renderLibrary() {
     li.innerHTML = `<span class="avatar">${icon('film')}</span>` +
       '<div class="li-text"><div class="li-name"></div><div class="li-meta"></div></div>' +
       `<button class="icon-btn sm h-del" aria-label="Remove from the list">${icon('x')}</button>`;
-    li.querySelector('.li-name').textContent = it.name;
+    li.querySelector('.li-name').textContent = prettyTitle(it.name);
     li.querySelector('.li-name').title = it.name;
     const pos = Number(store.get('pos:' + it.id));
     const subs = store.keys(`vtt:${it.id}:`).length;
@@ -466,16 +536,17 @@ function renderLibrary() {
 
 // Clear everything this app saved here, except the player code (so links and
 // QR codes already shared keep working).
-$('clearBtn').onclick = () => {
+$('clearBtn').onclick = (e) => {
+  e.preventDefault();   // it sits in the section header: don't fold the section
   const btn = $('clearBtn');
   if (!btn.classList.contains('confirm')) {
     btn.classList.add('confirm');
-    btn.innerHTML = `${icon('trash')}Clear everything?`;
-    setTimeout(() => { btn.classList.remove('confirm'); btn.innerHTML = `${icon('trash')}Clear`; }, 4000);
+    btn.textContent = 'Clear everything?';
+    setTimeout(() => { btn.classList.remove('confirm'); btn.textContent = 'Clear'; }, 4000);
     return;
   }
   btn.classList.remove('confirm');
-  btn.innerHTML = `${icon('trash')}Clear`;
+  btn.textContent = 'Clear';
   store.clear({ keep: ['room', 'hostKey'] });
   renderLibrary();
   flashNotice('Cleared: recently played, positions, track choices, subtitles and settings.');

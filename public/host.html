@@ -17,7 +17,7 @@
     </div>
     <div class="top-actions">
       <span class="pill" id="connPill" role="status"><i class="dot" id="connDot"></i><span class="conn-text" id="connText">Connecting…</span></span>
-      <a class="pill pill-link" href="#listenersCard" id="listenerPill" title="Connected listeners">
+      <a class="pill pill-link" href="#listenersCard" id="listenerPill" data-open title="Connected listeners">
         <svg class="i" aria-hidden="true"><use href="/icons.svg#headphones"/></svg><span id="listenerCount">0</span><span class="hide-sm">&nbsp;listening</span>
       </a>
       <button class="icon-btn kb-only" id="keysBtn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts"><svg class="i"><use href="/icons.svg#keyboard"/></svg></button>
@@ -73,7 +73,6 @@
           <div class="drop-title">Drop a movie here</div>
           <div class="drop-sub">or</div>
           <button class="btn primary" id="pickBtn"><svg class="i" aria-hidden="true"><use href="/icons.svg#folder"/></svg>Choose a file</button>
-          <p class="drop-hint">It plays here and its sound streams to every connected listener. MKV, MP4, AC3, E-AC3, DTS and more (best in Chrome or Edge).</p>
         </div>
       </div>
       <input type="file" id="file" accept="video/*,audio/*,.mkv,.avi,.ts,.m2ts,.mts,.wmv,.flv,.webm,.mov,.m4v" hidden>
@@ -90,7 +89,7 @@
         <div class="controls">
           <div class="ctl-group">
             <label class="select-wrap" id="trackWrap" title="Audio track (B)">
-              <svg class="i" aria-hidden="true"><use href="/icons.svg#music"/></svg>
+              <svg class="i" aria-hidden="true"><use href="/icons.svg#languages"/></svg>
               <select id="trackSel" aria-label="Audio track" hidden></select>
             </label>
             <label class="select-wrap" id="subWrap" title="Subtitles (V)">
@@ -121,55 +120,44 @@
     </section>
 
     <aside class="side" aria-label="Sharing">
-      <section class="card invite" id="inviteCard">
-        <div class="card-head">
-          <h2><svg class="i" aria-hidden="true"><use href="/icons.svg#qr"/></svg>Invite listeners</h2>
-        </div>
+      <details class="card acc invite" id="inviteCard" data-acc="invite" open>
+        <summary><h2><svg class="i" aria-hidden="true"><use href="/icons.svg#qr"/></svg>Invite</h2></summary>
         <div class="invite-body">
           <div class="qr" id="qrBox" role="img" aria-label="QR code for the listen page"></div>
           <div class="invite-text">
-            <p class="lead"><b>Scan with a phone camera</b> to listen, or enter this code on a listen page:</p>
-            <div class="room-code" id="roomCode" aria-label="Player code">······</div>
-            <p class="hint code-state" id="codeState">Connecting the code…</p>
+            <span class="label">Player code</span>
+            <div class="code-row"><div class="room-code" id="roomCode" aria-label="Player code">······</div><i class="dot warn" id="codeDot" title="Connecting…"></i></div>
+            <button class="link-btn" id="newCodeBtn">New code</button>
           </div>
-          <div id="urls"><div class="empty">Looking up network address…</div></div>
-          <p class="hint invite-foot">Devices on the same Wi-Fi can open one of these addresses. Click one to show its QR code. <button class="link-btn" id="newCodeBtn">New code</button></p>
+          <div id="urls"><div class="empty">Looking up addresses…</div></div>
         </div>
-      </section>
+      </details>
 
-      <section class="card" id="listenersCard">
-        <div class="card-head">
+      <details class="card acc" id="listenersCard" data-acc="listeners" open>
+        <summary>
           <h2><svg class="i" aria-hidden="true"><use href="/icons.svg#headphones"/></svg>Listeners <span class="count" id="count"></span></h2>
-          <div class="level" title="Level of the audio being sent"><span>Level</span><div class="meter"><i id="meter"></i></div></div>
-        </div>
-        <ul class="list" id="listeners"><li class="empty">No one connected yet. Share the QR code above.</li></ul>
-      </section>
+          <span class="level" title="Level of the sound being sent"><span class="meter"><i id="meter"></i></span></span>
+        </summary>
+        <ul class="list" id="listeners"><li class="empty">No listeners yet</li></ul>
+      </details>
 
-      <section class="card" id="nearbyCard" hidden>
-        <div class="card-head">
-          <h2><svg class="i" aria-hidden="true"><use href="/icons.svg#wifi"/></svg>Other players nearby</h2>
-        </div>
+      <details class="card acc" id="nearbyCard" data-acc="nearby" open hidden>
+        <summary><h2><svg class="i" aria-hidden="true"><use href="/icons.svg#wifi"/></svg>Nearby players</h2></summary>
         <ul class="list" id="nearby"></ul>
-      </section>
+      </details>
 
-      <section class="card">
-        <div class="card-head">
-          <h2><svg class="i" aria-hidden="true"><use href="/icons.svg#history"/></svg>Recently played</h2>
-        </div>
-        <ul class="list history" id="history"><li class="empty">Movies you play appear here, and continue where you stopped.</li></ul>
-        <div class="store-row">
-          <span id="storeInfo">Saved on this device</span>
-          <button class="btn sm ghost" id="clearBtn" title="Remove everything this app saved in this browser"><svg class="i" aria-hidden="true"><use href="/icons.svg#trash"/></svg>Clear</button>
-        </div>
-      </section>
+      <details class="card acc" data-acc="recent" open>
+        <summary>
+          <h2><svg class="i" aria-hidden="true"><use href="/icons.svg#history"/></svg>Recently played <span class="count" id="historyCount"></span></h2>
+          <button class="btn sm ghost" id="clearBtn" title="Remove everything this app saved in this browser">Clear</button>
+        </summary>
+        <ul class="list history" id="history"><li class="empty">Nothing played yet</li></ul>
+      </details>
 
-      <section class="card" id="copiesCard" hidden>
-        <div class="card-head">
-          <h2><svg class="i" aria-hidden="true"><use href="/icons.svg#film"/></svg>Converted copies</h2>
-        </div>
+      <details class="card acc" id="copiesCard" data-acc="copies" hidden>
+        <summary><h2><svg class="i" aria-hidden="true"><use href="/icons.svg#film"/></svg>Converted copies</h2></summary>
         <ul class="list history" id="copies"></ul>
-        <p class="hint" style="margin-top:10px">Saved in <code>cache/</code>. They play without the original file. Delete them to free the space.</p>
-      </section>
+      </details>
     </aside>
   </main>
 

@@ -33,12 +33,18 @@
         <span class="ring" aria-hidden="true"></span>
         <span class="ring r2" aria-hidden="true"></span>
         <button class="big" id="startBtn">
-          <svg class="i" aria-hidden="true"><use href="icons.svg#headphones"/></svg>
+          <svg class="i i-listen" aria-hidden="true"><use href="icons.svg#headphones"/></svg>
+          <svg class="i i-stop" aria-hidden="true"><use href="icons.svg#stop"/></svg>
           <span id="startLabel">Start listening</span>
         </button>
       </div>
 
-      <div class="status" id="status" aria-live="polite">Tap the button to start.</div>
+      <div class="status" id="status" aria-live="polite"></div>
+
+      <label class="track-row" id="trackRow" hidden>
+        <svg class="i" aria-hidden="true"><use href="icons.svg#languages"/></svg>
+        <select id="trackSel" aria-label="Audio language"></select>
+      </label>
 
       <div class="vol-row">
         <svg class="i" aria-hidden="true"><use href="icons.svg#headphones"/></svg>
@@ -47,24 +53,18 @@
     </section>
 
     <div class="listen-side">
-      <section class="card">
-        <div class="card-head">
-          <h2><svg class="i" aria-hidden="true"><use href="icons.svg#link"/></svg>Player code</h2>
-        </div>
+      <details class="card acc" id="codeCard" data-acc="code" open>
+        <summary><h2><svg class="i" aria-hidden="true"><use href="icons.svg#qr"/></svg>Player code</h2></summary>
         <form class="code-form" id="codeForm" autocomplete="off">
-          <input id="codeInput" inputmode="text" autocapitalize="characters" spellcheck="false" maxlength="7"
-                 placeholder="ABC 123" aria-label="Player code">
+          <input id="codeInput" inputmode="text" autocapitalize="characters" spellcheck="false" maxlength="7" placeholder="ABC 123" aria-label="Player code">
           <button class="btn primary" type="submit">Connect</button>
         </form>
-        <p class="hint" style="margin-top:10px">The code is shown on the player, under its QR code.</p>
-      </section>
+      </details>
 
-      <section class="card" id="recentCard" hidden>
-        <div class="card-head">
-          <h2><svg class="i" aria-hidden="true"><use href="icons.svg#history"/></svg>Recent players</h2>
-        </div>
+      <details class="card acc" id="recentCard" data-acc="recent" open hidden>
+        <summary><h2><svg class="i" aria-hidden="true"><use href="icons.svg#history"/></svg>Recent players</h2></summary>
         <ul class="list players" id="players"></ul>
-      </section>
+      </details>
     </div>
   </main>
 

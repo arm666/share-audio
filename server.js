@@ -369,7 +369,13 @@ wss.on('connection', (ws, req) => {
       case 'meta': {
         const h = role === 'host' && hosts.get(hostKey);
         if (!h || h.ws !== ws) return;
-        h.meta = { type: 'meta', title: String(msg.title || '').slice(0, 300), playing: !!msg.playing };
+        h.meta = {
+          type: 'meta', title: String(msg.title || '').slice(0, 300), playing: !!msg.playing,
+          // audio tracks listeners can pick, and the one the player uses
+          tracks: (Array.isArray(msg.tracks) ? msg.tracks : []).slice(0, 20)
+            .filter((t) => Number.isInteger(t?.index)).map((t) => ({ index: t.index, label: String(t.label || '').slice(0, 80) })),
+          track: Number.isInteger(msg.track) ? msg.track : null,
+        };
         for (const [, l] of listenersOf(hostKey)) send(l.ws, h.meta);
         announceSoon();
         break;
@@ -380,6 +386,14 @@ wss.on('connection', (ws, req) => {
         if (!h || h.ws !== ws) return;
         h.format = { type: 'pcm-format', sampleRate: msg.sampleRate, channels: msg.channels };
         for (const [, l] of listenersOf(hostKey)) if (l.mode === 'ws') send(l.ws, h.format);
+        break;
+      }
+
+      case 'track': {
+        // listener picks an audio track (null = same as the player)
+        const l = role === 'listener' && listeners.get(id);
+        const h = l && hosts.get(l.hostKey);
+        if (h) send(h.ws, { type: 'listener-track', id, stream: Number.isInteger(msg.stream) ? msg.stream : null });
         break;
       }
 
