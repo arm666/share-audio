@@ -1,0 +1,43 @@
+/* Additions for the web (GitHub Pages) version, on top of style.css. */
+
+/* Player code under the QR code */
+.room-code {
+  font: 700 26px/1.1 var(--mono); letter-spacing: 3px; color: var(--text);
+  padding: 8px 12px; border-radius: var(--r-sm);
+  background: var(--surface-2); border: 1px solid var(--line-2);
+  width: max-content; max-width: 100%;
+}
+.url { cursor: pointer; }
+.invite-foot { margin-top: 10px; }
+.link-btn {
+  background: none; border: 0; padding: 0; cursor: pointer;
+  color: var(--accent-hi); font-size: inherit; text-decoration: underline; text-underline-offset: 2px;
+}
+.link-btn.confirm { color: var(--warn); }
+
+/* "Saved on this device · Clear" under Recently played */
+.store-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line);
+  font-size: 12.5px; color: var(--muted);
+}
+.store-row .btn.confirm { color: #fff; background: #b91c1c; border-color: transparent; }
+
+/* Listener: enter a player code */
+.code-form { display: flex; gap: 8px; }
+.code-form input {
+  flex: 1; min-width: 0; height: 44px; padding: 0 14px;
+  font: 600 20px var(--mono); letter-spacing: 3px; text-transform: uppercase; color: var(--text);
+  background: var(--surface-2); border: 1px solid var(--line-2); border-radius: var(--r-sm);
+}
+.code-form input:focus { outline: 2px solid var(--accent-hi); outline-offset: 1px; }
+.code-form input::placeholder { color: var(--faint); letter-spacing: 3px; }
+
+/* Local server version: the code's state, and the note under the addresses */
+.code-state { font-size: 12px; }
+.code-state.ok { color: var(--ok); }
+.code-state.bad { color: var(--warn); }
+.invite-body > .invite-foot { grid-column: 1 / -1; margin-top: 0; }
+
+/* Listener: player code in the Nearby list */
+.li-meta .code { font-family: var(--mono); letter-spacing: 1px; }

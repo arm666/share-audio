@@ -54,6 +54,7 @@ function startDiscovery({ port, name, getState, onFound }) {
       hosts: (Array.isArray(m.hosts) ? m.hosts : []).slice(0, 20).map((h) => ({
         key: String(h.key || '').slice(0, 40),
         name: String(h.name || 'Player').slice(0, 40),
+        room: String(h.room || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6) || null,
         title: String(h.title || '').slice(0, 200),
         playing: !!h.playing,
         listeners: Number(h.listeners) || 0,

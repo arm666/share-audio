@@ -52,7 +52,7 @@ const dataCodewords = (ver) => Math.floor(rawDataModules(ver) / 8) - ECC_PER_BLO
 const getBit = (x, i) => ((x >>> i) & 1) !== 0;
 
 function encode(text) {
-  const bytes = [...Buffer.from(String(text), 'utf8')];
+  const bytes = [...new TextEncoder().encode(String(text))];
   let ver = 1;
   for (; ver <= 10; ver++) {
     const countBits = ver <= 9 ? 8 : 16;

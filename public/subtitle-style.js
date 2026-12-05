@@ -26,7 +26,7 @@ const SUB_FONTS = {
 };
 
 let subStyle = { ...SUB_DEFAULTS };
-try { Object.assign(subStyle, JSON.parse(localStorage.getItem('subStyle') || '{}')); } catch {}
+try { Object.assign(subStyle, JSON.parse(localStorage.getItem((window.STORE_PREFIX || '') + 'subStyle') || '{}')); } catch {}
 
 function rgba(hex, alphaPct) {
   const n = parseInt(hex.slice(1), 16);
@@ -67,7 +67,7 @@ function applySubStyle() {
   tag.textContent =
     `video::cue { ${subDeclarations(subStyle)}; font-size: ${subStyle.size / 100}em; }\n` +
     `#spPreview { ${subDeclarations(subStyle)}; font-size: ${Math.round(18 * subStyle.size / 100)}px; }`;
-  localStorage.setItem('subStyle', JSON.stringify(subStyle));
+  localStorage.setItem((window.STORE_PREFIX || '') + 'subStyle', JSON.stringify(subStyle));
 }
 
 // ---------- Panel ----------

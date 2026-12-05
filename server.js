@@ -13,6 +13,44 @@ const { startDiscovery } = require('./discovery');
 
 const PORT = Number(process.env.PORT) || 8080;
 const PUBLIC = path.join(__dirname, 'public');
+const WEB = path.join(__dirname, 'web');
+const MODULES = path.join(__dirname, 'node_modules');
+
+// The player page shares its player with the web version (web/), and uses
+// PeerJS and ffmpeg.wasm from node_modules. /web/ serves the whole web
+// version too (its listen page connects by player code).
+const FROM_WEB = new Set(['store.js', 'live-audio.js', 'host.js', 'player.js', 'web.css']);
+const SHARED = new Set(['style.css', 'icons.svg', 'common.js', 'shortcuts.js', 'subtitle-style.js', 'now-playing.js']);
+const VENDOR = [
+  ['vendor/peerjs.min.js', path.join(MODULES, 'peerjs/dist/peerjs.min.js')],
+  ['vendor/ffmpeg/', path.join(MODULES, '@ffmpeg/ffmpeg/dist/esm/')],
+  ['vendor/ffmpeg-core/', path.join(MODULES, '@ffmpeg/core/dist/esm/')],
+];
+
+// The QR code generator, wrapped for the browser.
+const QR_JS = `(function(){const module={};${fs.readFileSync(path.join(__dirname, 'qr.js'), 'utf8')};window.QR=module.exports;})();`;
+
+const inside = (dir, rel) => {
+  const base = dir.endsWith(path.sep) ? dir : dir + path.sep;
+  const f = path.normalize(path.join(base, rel));
+  return f.startsWith(base) ? f : null;
+};
+
+// URL path (without the leading slash) -> file, or null.
+function resolveStatic(rel) {
+  for (const [prefix, target] of VENDOR) {
+    if (rel === prefix) return target;
+    if (prefix.endsWith('/') && rel.startsWith(prefix)) return inside(target, rel.slice(prefix.length));
+  }
+  if (rel.startsWith('web/')) {
+    const r = rel.slice(4) || 'index.html';
+    if (SHARED.has(r)) return path.join(PUBLIC, r);
+    if (r.startsWith('vendor/')) return resolveStatic(r);
+    return inside(WEB, r);
+  }
+  if (FROM_WEB.has(rel)) return path.join(WEB, rel);
+  return inside(PUBLIC, rel);
+}
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -20,6 +58,7 @@ const MIME = {
   '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
+  '.wasm': 'application/wasm',
   '.mp4': 'video/mp4',
 };
 
@@ -92,7 +131,7 @@ const server = http.createServer((req, res) => {
         players.push({ ...base, id: sv.id, hostKey: null, name: sv.name, idle: true, title: '', playing: false, listeners: 0 });
       }
       for (const h of sv.hosts || []) {
-        players.push({ ...base, id: `${sv.id}:${h.key}`, hostKey: h.key, name: h.name, idle: false,
+        players.push({ ...base, id: `${sv.id}:${h.key}`, hostKey: h.key, room: h.room || null, name: h.name, idle: false,
           title: h.title || '', playing: !!h.playing, listeners: h.listeners || 0 });
       }
     }
@@ -115,14 +154,23 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  if (p === '/qr.js' || p === '/web/qr.js') {
+    res.writeHead(200, { 'Content-Type': MIME['.js'], 'Cache-Control': 'no-store' });
+    res.end(QR_JS);
+    return;
+  }
+  if (p === '/web') { res.writeHead(301, { Location: '/web/' }).end(); return; }
   if (p === '/') p = '/host.html';
   if (p === '/listen') p = '/listen.html';
 
-  const file = path.normalize(path.join(PUBLIC, p));
-  if (!file.startsWith(PUBLIC)) {
+  let file = null;
+  try { file = resolveStatic(decodeURIComponent(p).slice(1)); } catch {}
+  if (!file) {
     res.writeHead(403).end();
     return;
   }
+  // ffmpeg.wasm is large and never changes: let the browser keep it.
+  const cache = file.startsWith(MODULES) ? 'max-age=86400' : 'no-store';
   fs.readFile(file, (err, data) => {
     if (err) {
       res.writeHead(404, { 'Content-Type': 'text/plain' }).end('Not found');
@@ -130,7 +178,7 @@ const server = http.createServer((req, res) => {
     }
     res.writeHead(200, {
       'Content-Type': MIME[path.extname(file)] || 'application/octet-stream',
-      'Cache-Control': 'no-store',
+      'Cache-Control': cache,
     });
     res.end(data);
   });
@@ -147,6 +195,9 @@ const hosts = new Map();       // key -> { ws, key, name, meta, format, since }
 const listeners = new Map();   // id  -> { ws, name, mode, hostKey, explicit }
 let nextId = 1;
 
+// A player's code (see web/host.js), so the listen page can find it here by code.
+const cleanRoom = (r) => String(r || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6) || null;
+
 const isLoopbackAddr = (a) => /^(::1|127\.|::ffff:127\.)/.test(a || '');
 
 const send = (ws, msg) => {
@@ -157,6 +208,7 @@ function hostInfo(h) {
   return {
     key: h.key,
     name: h.name,
+    room: h.room,
     title: h.meta.title,
     playing: h.meta.playing,
     listeners: [...listeners.values()].filter((l) => l.hostKey === h.key).length,
@@ -255,7 +307,7 @@ wss.on('connection', (ws, req) => {
           prev.ws.close();
         }
         hosts.set(hostKey, {
-          ws, key: hostKey, name, since: Date.now(),
+          ws, key: hostKey, name, since: Date.now(), room: cleanRoom(msg.room),
           meta: { type: 'meta', title: '', playing: false }, format: null,
         });
         send(ws, { type: 'host-welcome', key: hostKey, name, server: SERVER_NAME });
@@ -303,6 +355,14 @@ wss.on('connection', (ws, req) => {
           const h = hosts.get(listeners.get(id)?.hostKey);
           if (h) send(h.ws, { type: 'signal', from: id, data: msg.data });
         }
+        break;
+      }
+
+      case 'room': {
+        const h = role === 'host' && hosts.get(hostKey);
+        if (!h || h.ws !== ws) return;
+        h.room = cleanRoom(msg.room);
+        announceSoon();
         break;
       }
 
@@ -385,8 +445,9 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log('\n  Searching the network for other Share Audio players…');
   const ff = media.findFfmpeg();
   console.log(ff
-    ? `\n  ffmpeg: ${ff} (files with unsupported audio are converted automatically)`
-    : '\n  ffmpeg: not found – install it (brew install ffmpeg) to play AC3/DTS/MKV files');
+    ? `\n  ffmpeg: ${ff} (converts files a browser can't show, such as MKV in Safari)`
+    : '\n  ffmpeg: not found (optional: only needed to convert files a browser can\'t show, such as MKV in Safari)');
+  console.log('  AC3, E-AC3, DTS and TrueHD audio is decoded in the browser while it plays.');
   console.log('');
 });
 

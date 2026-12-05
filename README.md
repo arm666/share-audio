@@ -1,11 +1,49 @@
 # Share Audio
 
-Play a video on one computer, and let phones or laptops on the same Wi-Fi listen to its sound.
+Play a video on one computer, and let phones or laptops listen to its sound: on the same Wi-Fi, or anywhere by a 6-character player code.
 
 - **WebRTC** (Opus, stereo, about 256 kbps, low delay) is used by default.
-- **WebSocket** is the fallback. It sends raw 16-bit PCM and is used automatically if WebRTC can't connect within 8 seconds. You can also pick it by hand.
+- **WebSocket** is the fallback on the same Wi-Fi (local server only). It sends raw 16-bit PCM and is used automatically if WebRTC can't connect within 8 seconds. You can also pick it by hand.
 
-## Run
+## Two versions
+
+Both share the same player (`web/`): live decoding, player code, Recently played, localStorage and Clear. The local server adds what needs a computer running Node.
+
+| | Web version (GitHub Pages) | Local server (`npm start`) |
+|---|---|---|
+| Install | Nothing: open the link | Node.js (ffmpeg optional) |
+| Listeners | Any network, by code or QR | Same Wi-Fi (no internet needed), and any network by code |
+| Finding players | Code or QR code | Code, QR code, or automatic ("Nearby players") |
+| AC3, E-AC3, DTS, TrueHD | Decoded live in the browser, nothing saved | Same |
+| MKV in Safari | Not possible: use Chrome or Edge | Converted copy (with ffmpeg), kept in `cache/` |
+| Fallback if WebRTC is blocked | None | Raw audio over WebSocket (same Wi-Fi) |
+
+## Web version
+
+Lives in `web/`; shares styles, icons, shortcuts and subtitle styling with `public/`.
+
+- **Player:** open the site, choose a video. The page shows a 6-character code and a QR code.
+- **Listeners:** scan the QR code, or open `listen.html` and type the code.
+- Devices find each other through PeerJS's free public server; the audio then goes directly between them (WebRTC, stereo Opus at 256 kbps). Your video file never leaves the player.
+- **Audio browsers can't play** (AC3, E-AC3, DTS, TrueHD) is decoded live by ffmpeg.wasm while the video plays: a few seconds at a time, just ahead of the picture, kept in sync (also after seeking, changing speed or switching audio tracks). The decoder is about 30 MB, downloaded the first time a file needs it.
+- **Saved in localStorage**, under `sa:`: recently played files, resume positions, audio and subtitle choices, subtitles (as WebVTT), volume and subtitle style. **Clear** (under Recently played) removes all of it except the player code, so links you've shared keep working.
+- A web page can't reopen a file by itself: clicking a recently played movie asks you to choose it again, then continues where you stopped.
+- Safari can't show MKV video; use Chrome or Edge for MKV files.
+
+Try it locally:
+
+```bash
+npm install
+npm run web        # http://localhost:8090/
+```
+
+Publish: push to GitHub, then in the repository choose **Settings → Pages → Source: GitHub Actions**. Every push to `main` deploys to `https://<user>.github.io/<repo>/` (see `.github/workflows/pages.yml`).
+
+The decoder (ffmpeg.wasm) is GPL-licensed, as is ffmpeg.
+
+## Local server
+
+### Run
 
 ```bash
 npm install
@@ -18,6 +56,12 @@ The terminal prints two addresses:
 - **Listeners:** `http://<your-LAN-IP>:8080/listen`. Open it on the other devices and tap **Start listening**.
   It's easier to scan the **QR code** on the host page with a phone camera.
 
+The player also shows a **6-character code**. On the listen page, type it under **Have a code?**:
+- A player on this Wi-Fi is then reached through this server.
+- Any other player (for example the web version on someone's phone) is reached over the internet, through the web version's listen page, which this server also serves at `/web/listen.html`.
+- Listeners on other networks can use the code on the GitHub Pages listen page too. Under the code, the player says whether that works right now (it needs internet).
+- **New code** (under the addresses) stops old codes from reaching this player.
+
 ## Any device can be the player
 
 Open the **player page** (`http://<computer-IP>:8080/`, without `/listen`) on a phone, tablet or another laptop. That device becomes a player too. Its video plays there and its sound streams to listeners.
@@ -28,7 +72,7 @@ Open the **player page** (`http://<computer-IP>:8080/`, without `/listen`) on a 
   3. Press **Connect** next to "iPhone".
 - Or scan the QR code on the phone's player page with another phone. The QR link opens the listen page already set to that player (`/listen?host=…`).
 - Listeners who picked a player wait if it closes and reconnect when it opens again.
-- Converting (MKV, AC3, DTS) and the Library only work on the computer running the server. On a phone, use files whose audio the phone can already play, such as MP4 with AAC.
+- Live decoding of AC3, DTS and the like works on these devices too, in browsers that can run it. Converting copies only works on the computer running the server.
 - Keep the phone's screen on while it is the player. Mobile browsers pause pages in the background.
 
 ## Finding players automatically
@@ -48,36 +92,33 @@ At startup, every server looks for other Share Audio servers on the same network
 
 ## Codecs (MKV, AC3, E-AC3, DTS, TrueHD, …)
 
-Browsers can't decode the surround-sound formats most movies use, so the picture plays with no sound.
-With **ffmpeg** installed, the player handles this on its own:
+Browsers can't decode the surround-sound formats most movies use, so the picture plays with no sound. The player handles this on its own, without converting anything:
 
-```bash
-brew install ffmpeg
-```
+1. For MKV and similar files it reads the track list first. For others, after about 1.5 s of playback it checks whether any audio was decoded.
+2. Audio the browser can't play is decoded in the browser by ffmpeg.wasm while the video plays, a few seconds ahead of the picture, and kept in sync (also after seeking, changing speed or switching audio tracks). The decoder (about 30 MB) is loaded the first time a file needs it; the local server sends it from `node_modules`.
+3. If the movie has several audio tracks (languages, commentary), a track picker appears next to the title.
+4. **Fix audio** starts the live decoding by hand (for example in Safari, which can't report whether audio was decoded).
 
-1. After about 1.5 s of playback, the player checks whether any audio was decoded. It also reacts if the browser rejects the file entirely.
-2. If there's a problem, the file is passed to the local server and ffmpeg re-packages it as MP4 with stereo AAC audio.
-   - Browser-friendly video (H.264, HEVC, AV1, VP9) is copied as-is, so this takes about a minute for a full movie.
-   - Other video formats are re-encoded, which is much slower.
-3. Playback switches to the converted copy at the same position.
-4. If the movie has several audio tracks (languages, commentary), a track picker appears next to the title.
-5. **Fix audio** runs the conversion by hand.
+### Files the browser can't show at all
 
-### History and resume
+Safari, for example, can't show MKV video. On the computer running the server, with ffmpeg installed (`brew install ffmpeg`), the player offers **Convert a copy on this computer**:
+- ffmpeg re-packages it as MP4 with stereo AAC audio. Browser-friendly video (H.264, HEVC, AV1, VP9) is copied as-is, so this takes about a minute for a full movie.
+- The copy is saved in `cache/` and listed under **Converted copies**, where it plays without the original file. The **×** deletes it; your original file is never touched.
+- To convert, the page sends the file to the server on the same computer; that temporary copy is removed when the server stops.
+- In Chrome or Edge this is never needed.
 
-Converted movies are kept in `cache/` and listed under **History**.
-- Click an entry to play it instantly, without the original file.
-- Opening the original file again also plays the saved copy right away.
-- The player remembers where you stopped and which audio and subtitle tracks you picked.
-- The **×** next to an entry deletes its converted copy. Your original file is never touched.
+### Recently played and resume
+
+Everything is kept in this browser's localStorage (under `sa:`), not on the server:
+- **Recently played** lists the last 30 files, where you stopped, and how many subtitle tracks are saved. Clicking one asks you to choose the file again, then continues where you stopped.
+- The player remembers the position and the audio and subtitle tracks you picked, per file.
+- **Clear** removes all of it, plus volume and subtitle style. It keeps the player code and the player's id on the server, so shared links and QR codes keep working.
 
 ### Subtitles
 
 When a file has subtitle tracks, a **Subtitles** picker appears. It shows Off plus one entry per track, with language and title.
-- Text subtitles (SRT, ASS/SSA, WebVTT, MP4 text) are turned into WebVTT and saved with the movie in History.
+- Text subtitles (SRT, ASS/SSA, WebVTT, MP4 text) are read in the browser, turned into WebVTT and saved in localStorage. Reading them goes through the whole file once, so it takes a moment for a full movie.
 - Picture-based subtitles (Blu-ray PGS, DVD VobSub) are listed but disabled. Showing them would mean re-encoding the whole video.
-- The track list is read from the start of the file, so the picker appears almost immediately for MKV files. For MP4s that store their track index at the end, it appears after conversion instead.
-Uploaded originals are removed when the server stops. Only the host computer can use the conversion feature, not other devices on the network.
 
 ### Subtitle style
 
@@ -90,6 +131,12 @@ The **Aa** button next to the subtitle picker opens the style panel. You can set
 - Edge (drop shadow, outline, raised or depressed) with its color and opacity
 
 Changes apply live and are remembered for every movie. **Reset to default** restores white text on a 65 % black background.
+
+## Notification while listening
+
+While a device is listening, its notifications and lock screen show **Now playing**: the movie title, the player's name and the connection state (Connecting…, Listening, Waiting for player, Not connected). Pause there stops listening; play starts again. On a computer, Chrome shows the same in its media controls (the music-note button in the toolbar).
+
+Browsers only show this for real media, so while listening the page also loops a silent sound. Both listen pages do this (`public/now-playing.js`).
 
 ## Keyboard shortcuts (VLC-style)
 
@@ -112,7 +159,7 @@ The browser's own volume slider is hidden, because it would also turn down the s
 
 ## Layout
 
-- **Desktop:** the player is on the left. The sidebar holds Invite (QR code and addresses), Listeners (with an output level meter), Other players nearby, and Library.
+- **Desktop:** the player is on the left. The sidebar holds Invite (QR code, player code and addresses), Listeners (with an output level meter), Other players nearby, Recently played and, when there are any, Converted copies.
 - **Tablet:** the sidebar moves below the player as a two-column grid.
 - **Phone:** everything is in a single column. The video goes edge to edge, the top bar is compact, and the **Invite** button jumps to the QR code.
 - The **keyboard** icon, or the <kbd>?</kbd> key, lists every shortcut.

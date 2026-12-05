@@ -59,7 +59,7 @@ function renderVolume() {
 function setVolume(v) {
   localVolume = Math.round(clamp(v, 0, 1) * 100) / 100;
   localMuted = false;
-  localStorage.setItem('volume', localVolume);
+  localStorage.setItem((window.STORE_PREFIX || '') + 'volume', localVolume);
   renderVolume();
   osd(`Volume ${Math.round(localVolume * 100)}%`);
 }

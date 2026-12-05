@@ -1,13 +1,18 @@
 {
   "name": "share-audio",
   "version": "1.0.0",
-  "description": "Local-network video player that streams its audio to other devices over WebRTC (with WebSocket fallback)",
+  "description": "Video player that streams its sound to other devices: over the local network (Node server) or by player code (static web version)",
   "main": "server.js",
   "type": "commonjs",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "build:web": "node scripts/build-web.js",
+    "web": "node scripts/build-web.js && node scripts/serve-web.js"
   },
   "dependencies": {
+    "@ffmpeg/core": "^0.12.10",
+    "@ffmpeg/ffmpeg": "^0.12.15",
+    "peerjs": "^1.5.5",
     "ws": "^8.18.0"
   }
 }

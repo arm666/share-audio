@@ -7,6 +7,7 @@
   <title>Share Audio – Player</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e11d48'/%3E%3Ccircle cx='16' cy='16' r='3' fill='white'/%3E%3Cpath d='M10 10a8.5 8.5 0 0 0 0 12M22 10a8.5 8.5 0 0 1 0 12' stroke='white' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/web.css">
 </head>
 <body class="page-host">
   <header class="topbar">
@@ -72,8 +73,7 @@
           <div class="drop-title">Drop a movie here</div>
           <div class="drop-sub">or</div>
           <button class="btn primary" id="pickBtn"><svg class="i" aria-hidden="true"><use href="/icons.svg#folder"/></svg>Choose a file</button>
-          <p class="drop-hint">It plays on this computer and its sound streams to every connected phone. MKV, MP4, AC3, DTS and more.</p>
-          <p class="drop-hint warn" id="ffmpegHint" hidden>To play MKV files and AC3, DTS or TrueHD audio, install ffmpeg: <code>brew install ffmpeg</code></p>
+          <p class="drop-hint">It plays here and its sound streams to every connected listener. MKV, MP4, AC3, E-AC3, DTS and more (best in Chrome or Edge).</p>
         </div>
       </div>
       <input type="file" id="file" accept="video/*,audio/*,.mkv,.avi,.ts,.m2ts,.mts,.wmv,.flv,.webm,.mov,.m4v" hidden>
@@ -98,7 +98,7 @@
               <select id="subSel" aria-label="Subtitles" hidden></select>
             </label>
             <button class="btn ghost" id="subStyleBtn" title="Subtitle style" aria-label="Subtitle style"><span class="aa">Aa</span><span class="hide-sm">Style</span></button>
-            <button class="btn warn" id="fixBtn" title="Convert this file so the browser can play its audio" hidden><svg class="i" aria-hidden="true"><use href="/icons.svg#wrench"/></svg>Fix audio</button>
+            <button class="btn warn" id="fixBtn" title="Decode the audio in the browser, for files that play without sound" hidden><svg class="i" aria-hidden="true"><use href="/icons.svg#wrench"/></svg>Fix audio</button>
           </div>
           <div class="ctl-group end">
             <span class="vol">
@@ -128,10 +128,12 @@
         <div class="invite-body">
           <div class="qr" id="qrBox" role="img" aria-label="QR code for the listen page"></div>
           <div class="invite-text">
-            <p class="lead"><b>Scan with a phone camera</b> to listen, or open one of these addresses on any device on the same Wi-Fi.</p>
-            <p class="hint">Click an address to show its QR code.</p>
+            <p class="lead"><b>Scan with a phone camera</b> to listen, or enter this code on a listen page:</p>
+            <div class="room-code" id="roomCode" aria-label="Player code">······</div>
+            <p class="hint code-state" id="codeState">Connecting the code…</p>
           </div>
           <div id="urls"><div class="empty">Looking up network address…</div></div>
+          <p class="hint invite-foot">Devices on the same Wi-Fi can open one of these addresses. Click one to show its QR code. <button class="link-btn" id="newCodeBtn">New code</button></p>
         </div>
       </section>
 
@@ -152,9 +154,21 @@
 
       <section class="card">
         <div class="card-head">
-          <h2><svg class="i" aria-hidden="true"><use href="/icons.svg#history"/></svg>Library</h2>
+          <h2><svg class="i" aria-hidden="true"><use href="/icons.svg#history"/></svg>Recently played</h2>
         </div>
-        <ul class="list history" id="history"><li class="empty">Converted movies appear here and play instantly next time.</li></ul>
+        <ul class="list history" id="history"><li class="empty">Movies you play appear here, and continue where you stopped.</li></ul>
+        <div class="store-row">
+          <span id="storeInfo">Saved on this device</span>
+          <button class="btn sm ghost" id="clearBtn" title="Remove everything this app saved in this browser"><svg class="i" aria-hidden="true"><use href="/icons.svg#trash"/></svg>Clear</button>
+        </div>
+      </section>
+
+      <section class="card" id="copiesCard" hidden>
+        <div class="card-head">
+          <h2><svg class="i" aria-hidden="true"><use href="/icons.svg#film"/></svg>Converted copies</h2>
+        </div>
+        <ul class="list history" id="copies"></ul>
+        <p class="hint" style="margin-top:10px">Saved in <code>cache/</code>. They play without the original file. Delete them to free the space.</p>
       </section>
     </aside>
   </main>
@@ -179,9 +193,23 @@
     </dl>
   </dialog>
 
+  <script src="/store.js"></script>
+  <script>
+    // Settings saved by older versions of this page, before the sa: prefix.
+    for (const k of ['volume', 'subStyle', 'hostKey']) {
+      const v = localStorage.getItem(k);
+      if (v !== null && store.get(k) === null) store.set(k, v);
+      localStorage.removeItem(k);
+    }
+  </script>
+  <script src="/vendor/peerjs.min.js"></script>
+  <script src="/qr.js"></script>
   <script src="/common.js"></script>
+  <script src="/live-audio.js"></script>
   <script src="/host.js"></script>
   <script src="/player.js"></script>
+  <script src="/lan.js"></script>
+  <script src="/convert.js"></script>
   <script src="/shortcuts.js"></script>
   <script src="/subtitle-style.js"></script>
 </body>

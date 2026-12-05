@@ -59,12 +59,14 @@ function start() {
   ctx.resume();
   audio.srcObject = new MediaStream();
   audio.play().catch(() => {});
+  NowPlaying.start();   // notification / lock screen: title and connection state
 
   connect();
 }
 
 function stop() {
   listening = false;
+  NowPlaying.stop();
   $('startLabel').textContent = 'Start listening';
   $('startBtn').classList.remove('on');
   $('hero').classList.remove('live');
@@ -441,6 +443,12 @@ function renderPlayers() {
       meta.firstChild.textContent = `${p.playing ? 'Playing' : 'Paused'} · ${p.title}`;
     } else meta.textContent = 'Ready';
     if (p.listeners) meta.append(` · ${p.listeners} listening`);
+    if (p.room) {
+      const code = document.createElement('span');
+      code.className = 'code';
+      code.textContent = ` · ${p.room.slice(0, 3)} ${p.room.slice(3)}`;
+      meta.append(code);
+    }
     const dup = peerList.filter((o) => o.name === p.name).length > 1;
     if (dup) meta.prepend(`Port ${p.port} · `);
 
@@ -457,6 +465,24 @@ function renderPlayers() {
     ul.appendChild(li);
   }
 }
+
+// ---------- Player code ----------
+// A player on this network is reached through this server; any other one
+// through the web version's listen page, which connects by code over the internet.
+const cleanCode = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+const linkRoom = cleanCode(new URLSearchParams(location.search).get('room'));
+if (linkRoom) $('codeInput').value = `${linkRoom.slice(0, 3)} ${linkRoom.slice(3)}`;
+
+$('codeForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const code = cleanCode($('codeInput').value);
+  if (code.length !== 6) { setStatus('A player code has 6 letters and numbers.'); return; }
+  // Look in the list we have first, so audio can start within this tap (iOS).
+  let p = peerList.find((x) => x.room === code);
+  if (!p) { await refreshPlayers(); p = peerList.find((x) => x.room === code); }
+  if (p) connectTo(p);
+  else location.href = `/web/listen.html?room=${code}`;
+};
 
 if (target?.name) $('npFrom').textContent = `from ${target.name}`;
 refreshPlayers();
